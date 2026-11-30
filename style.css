@@ -839,8 +839,6 @@
   line-height: 1.5;
 }
 
-}
-
 /* ---------------- v1.3.0：组合总览 / 骨架屏 / 折叠 ---------------- */
 
 .sp-portfolio {
@@ -852,34 +850,85 @@
   background: var(--sp-surface-1);
 }
 
-.sp-portfolio-main {
+/* 主行：总市值 / 浮动盈亏 / 持仓 三栏，标签独占一行，数值 baseline 对齐 */
+.sp-pf-row {
+  display: flex;
+  align-items: flex-start;
+}
+
+.sp-pf-item {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 18px;
+  align-items: baseline;
+  gap: 2px 5px;
+  min-width: 0;
+  padding-right: 14px;
 }
 
-.sp-portfolio-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+.sp-pf-item + .sp-pf-item {
+  margin-left: 14px;
+  padding-left: 14px;
+  border-left: 1px solid var(--sp-line);
 }
 
-.sp-portfolio-label {
+.sp-pf-item.sp-pf-right {
+  margin-left: auto;
+  padding-right: 0;
+}
+
+.sp-pf-label {
+  flex: 0 0 100%;
   font-size: 10px;
   color: var(--sp-fg-dim);
+  letter-spacing: 0.02em;
 }
 
-.sp-portfolio-value {
+.sp-pf-value {
   font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
-.sp-portfolio-note {
-  margin-top: 4px;
+.sp-pf-primary .sp-pf-value {
+  font-size: 19px;
+}
+
+.sp-pf-ratio {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+}
+
+/* 副行：成本 / 已实现 等次要信息 */
+.sp-pf-foot {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--sp-line);
   font-size: 10px;
   color: var(--sp-fg-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 表格「市值」格：金额在上、收益率在下，两行右对齐 */
+.sp-td-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  line-height: 1.3;
+}
+
+.sp-td-main {
+  white-space: nowrap;
+}
+
+.sp-td-sub {
+  font-size: 9.5px;
+  white-space: nowrap;
+  opacity: 0.95;
 }
 
 .sp-empty-state {

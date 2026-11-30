@@ -1639,7 +1639,10 @@ function TradeBox(props) {
   );
 }
 
-/** 组合总览卡片：总资产、总浮盈、总已实现。 */
+/**
+ * 组合总览卡片：主行三栏（总市值 / 浮动盈亏 / 持仓），副行放成本等次要信息。
+ * 单一货币时信息已给全，外部不再重复渲染 SummaryBar。
+ */
 function PortfolioCard(props) {
   const h = window.SnowAppPlugin.React.createElement;
   const buckets = props.buckets || [];
@@ -1648,10 +1651,11 @@ function PortfolioCard(props) {
   const totals = {};
   buckets.forEach((bucket) => {
     if (!totals[bucket.currency]) {
-      totals[bucket.currency] = { marketValue: 0, pnl: 0, realized: 0, count: 0 };
+      totals[bucket.currency] = { marketValue: 0, cost: 0, pnl: 0, realized: 0, count: 0 };
     }
     const t = totals[bucket.currency];
     if (bucket.marketValue !== null) t.marketValue += bucket.marketValue;
+    if (bucket.cost !== null) t.cost += bucket.cost;
     if (bucket.pnl !== null) t.pnl += bucket.pnl;
     if (bucket.realized !== null) t.realized += bucket.realized;
     t.count += bucket.count || 0;
@@ -1660,59 +1664,52 @@ function PortfolioCard(props) {
   const primary = buckets[0];
   const total = totals[primary.currency] || {};
   const hasMixed = Object.keys(totals).length > 1;
+  const ratio = total.cost ? (total.pnl / total.cost) * 100 : null;
+
+  const footParts = [];
+  if (total.cost) footParts.push("成本 " + fmtMoney(total.cost, primary.currency));
+  if (total.realized) {
+    footParts.push(
+      "已实现 " + (total.realized > 0 ? "+" : "") + fmtMoney(total.realized, primary.currency),
+    );
+  }
+  if (hasMixed) {
+    footParts.push("含 " + Object.keys(totals).length + " 种货币，未做汇率折算");
+  }
 
   return h(
     "div",
     { className: "sp-portfolio" },
     h(
       "div",
-      { className: "sp-portfolio-main" },
+      { className: "sp-pf-row" },
       h(
         "div",
-        { className: "sp-portfolio-cell" },
-        h("span", { className: "sp-portfolio-label" }, "总市值"),
-        h(
-          "span",
-          { className: "sp-portfolio-value" },
-          fmtMoney(total.marketValue, primary.currency),
-        ),
+        { className: "sp-pf-item sp-pf-primary" },
+        h("span", { className: "sp-pf-label" }, "总市值"),
+        h("span", { className: "sp-pf-value" }, fmtMoney(total.marketValue, primary.currency)),
       ),
       h(
         "div",
-        { className: "sp-portfolio-cell" },
-        h("span", { className: "sp-portfolio-label" }, "浮动盈亏"),
+        { className: "sp-pf-item" },
+        h("span", { className: "sp-pf-label" }, "浮动盈亏"),
         h(
           "span",
-          { className: "sp-portfolio-value " + trendClass(total.pnl) },
+          { className: "sp-pf-value " + trendClass(total.pnl) },
           (total.pnl > 0 ? "+" : "") + fmtMoney(total.pnl, primary.currency),
         ),
+        ratio === null
+          ? null
+          : h("span", { className: "sp-pf-ratio " + trendClass(total.pnl) }, fmtPct(ratio)),
       ),
-      total.realized
-        ? h(
-            "div",
-            { className: "sp-portfolio-cell" },
-            h("span", { className: "sp-portfolio-label" }, "已实现"),
-            h(
-              "span",
-              { className: "sp-portfolio-value " + trendClass(total.realized) },
-              (total.realized > 0 ? "+" : "") + fmtMoney(total.realized, primary.currency),
-            ),
-          )
-        : null,
       h(
         "div",
-        { className: "sp-portfolio-cell" },
-        h("span", { className: "sp-portfolio-label" }, "持仓"),
-        h("span", { className: "sp-portfolio-value" }, String(total.count || 0)),
+        { className: "sp-pf-item sp-pf-right" },
+        h("span", { className: "sp-pf-label" }, "持仓"),
+        h("span", { className: "sp-pf-value" }, (total.count || 0) + " 只"),
       ),
     ),
-    hasMixed
-      ? h(
-          "div",
-          { className: "sp-portfolio-note" },
-          "含 " + Object.keys(totals).length + " 种货币，未做汇率折算",
-        )
-      : null,
+    footParts.length ? h("div", { className: "sp-pf-foot" }, footParts.join("  ·  ")) : null,
   );
 }
 
@@ -2249,7 +2246,7 @@ function MarketView(props) {
       onError: setError,
     }),
     h(PortfolioCard, { buckets: buckets }),
-    h(SummaryBar, { buckets: buckets }),
+    buckets.length > 1 ? h(SummaryBar, { buckets: buckets }) : null,
     error
       ? h(
           "div",
@@ -2337,10 +2334,21 @@ function MarketView(props) {
                 ),
                 h(
                   "div",
-                  { className: "sp-td sp-mono " + (position && position.pnl !== null ? trendClass(position.pnl) : "") },
-                  position && position.marketValue !== null
-                    ? fmtMoney(position.marketValue, props.currencyOf(item))
-                    : "—",
+                  { className: "sp-td sp-mono sp-td-stack" },
+                  h(
+                    "span",
+                    { className: "sp-td-main" },
+                    position && position.marketValue !== null
+                      ? fmtMoney(position.marketValue, props.currencyOf(item))
+                      : "—",
+                  ),
+                  position && position.ratio !== null
+                    ? h(
+                        "span",
+                        { className: "sp-td-sub " + trendClass(position.pnl) },
+                        fmtPct(position.ratio),
+                      )
+                    : null,
                 ),
                 h(
                   "div",
@@ -2533,7 +2541,7 @@ function FundsView(props) {
     hasRange: true,
     holdingPrefix: "fund:",
     tableClass: "sp-table-funds sp-table-pos",
-    columns: ["名称 / 代码", "净值", "日涨跌", "市值", ""],
+    columns: ["名称 / 代码", "净值", "日涨跌", "市值 / 收益率", ""],
     addLabel: "+ 添加基金",
     pollHint: "净值每日更新 · 5min",
     invalidTip: "基金代码应为 6 位数字",
